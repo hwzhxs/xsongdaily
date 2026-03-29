@@ -2,346 +2,514 @@
 /**
  * XSONG DAILY — Build Script
  *
- * Reads daily log markdown files from SongClub and generates
- * newspaper-style HTML pages + an index with calendar navigation.
+ * Fetches AI builder news from follow-builders feed and generates
+ * newspaper-style HTML pages with NYT 1970s layout + calendar navigation.
+ *
+ * Data source: ~/.claude/skills/follow-builders/scripts/prepare-digest.js
+ * Issues are stored as JSON in issues/ directory for historical archive.
  *
  * Usage:
- *   node build.js                    # Build all
- *   node build.js --today            # Build today only
- *   node build.js --date 2026-03-29  # Build specific date
+ *   node build.js                    # Fetch fresh feed + build today's issue
+ *   node build.js --build-only       # Rebuild all from saved issues (no fetch)
+ *   node build.js --date 2026-03-29  # Rebuild specific date only
  */
 
-import { readFile, writeFile, readdir, mkdir, copyFile } from "fs/promises";
+import { readFile, writeFile, readdir, mkdir } from "fs/promises";
 import { existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { execSync } from "child_process";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = join(__dirname, "dist");
+const ISSUES_DIR = join(__dirname, "issues");
 const TEMPLATE_PATH = join(__dirname, "template.html");
+const DIGEST_SCRIPT = join(process.env.HOME, ".claude", "skills", "follow-builders", "scripts", "prepare-digest.js");
 
-// SongClub daily logs
-const SONGCLUB_DAILY = join(process.env.HOME, "Desktop", "SongClub", "personal", "daily");
-const SONGCLUB_ARCHIVE = join(SONGCLUB_DAILY, "archive");
+const TODAY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
 
-// ===== Markdown → HTML conversion (lightweight, no deps) =====
+// ===== Fetch feed and save as today's issue =====
 
-function mdToSections(md) {
-  const lines = md.split("\n");
-  const sections = [];
-  let current = null;
+async function fetchAndSaveIssue() {
+  if (!existsSync(DIGEST_SCRIPT)) {
+    console.log("  ⚠️  follow-builders not installed, skipping fetch");
+    return null;
+  }
 
-  for (const line of lines) {
-    // H1 → headline
-    if (line.startsWith("# ")) {
-      sections.push({ type: "headline", text: line.slice(2).trim() });
-      continue;
-    }
+  try {
+    console.log("  Fetching AI builders feed...");
+    const raw = execSync(`node ${DIGEST_SCRIPT}`, {
+      encoding: "utf-8",
+      timeout: 30000,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const feed = JSON.parse(raw);
+    if (feed.status !== "ok") return null;
 
-    // H2 → new section
-    if (line.startsWith("## ")) {
-      if (current) sections.push(current);
-      current = { type: "section", header: line.slice(3).trim(), items: [] };
-      continue;
-    }
+    // Save issue
+    if (!existsSync(ISSUES_DIR)) await mkdir(ISSUES_DIR, { recursive: true });
+    const issuePath = join(ISSUES_DIR, `${TODAY}.json`);
+    await writeFile(issuePath, JSON.stringify(feed, null, 2));
+    console.log(`  Saved issue: ${TODAY}.json (${feed.stats.xBuilders} builders, ${feed.stats.totalTweets} tweets)`);
+    return feed;
+  } catch (e) {
+    console.log(`  ⚠️  Feed fetch failed: ${e.message.slice(0, 200)}`);
+    return null;
+  }
+}
 
-    // H3 → sub-header within section
-    if (line.startsWith("### ")) {
-      if (!current) current = { type: "section", header: "", items: [] };
-      current.items.push({ type: "subheader", text: line.slice(4).trim() });
-      continue;
-    }
+// ===== Content Filter — Only AI/Agent/Cloud relevant =====
 
-    // Blockquote
-    if (line.startsWith("> ")) {
-      if (!current) current = { type: "section", header: "", items: [] };
-      current.items.push({ type: "meta", text: line.slice(2).trim() });
-      continue;
-    }
+const RELEVANT_KEYWORDS = [
+  // AI core
+  'ai', 'artificial intelligence', 'machine learning', 'deep learning', 'neural',
+  'llm', 'large language model', 'foundation model', 'transformer',
+  'gpt', 'claude', 'gemini', 'llama', 'mistral', 'qwen', 'phi',
+  // Agent
+  'agent', 'agentic', 'tool use', 'function calling', 'mcp', 'a]16z',
+  'autonomous', 'multi-agent', 'orchestrat', 'agent sdk',
+  'openai', 'anthropic', 'google ai', 'deepmind', 'meta ai',
+  // Products & tools
+  'copilot', 'cursor', 'replit', 'v0', 'bolt', 'lovable',
+  'chatgpt', 'claude code', 'codex', 'devin',
+  'hugging face', 'hf', 'vllm', 'ollama', 'langchain', 'langgraph',
+  'rag', 'retrieval', 'embedding', 'vector', 'fine-tun', 'finetun', 'lora',
+  // Inference & infra
+  'inference', 'token', 'context window', 'benchmark', 'eval',
+  'gpu', 'tpu', 'compute', 'scaling law', 'training run',
+  // Open source / cloud
+  'open source', 'open-source', 'opensource', 'github',
+  'cloud', 'api', 'sdk', 'developer', 'dev tool', 'devtool',
+  'deploy', 'infrastructure', 'saas', 'platform',
+  // Industry
+  'startup', 'funding', 'launch', 'ship', 'release', 'announce',
+  'research', 'paper', 'arxiv', 'benchmark',
+  'prompt', 'reasoning', 'chain of thought', 'cot',
+  'multimodal', 'vision', 'voice', 'speech', 'tts', 'asr',
+  'code gen', 'coding', 'software', 'engineer',
+  'vibe cod', 'vibecod',
+];
 
-    // List item (- or - [ ] or - [x])
-    if (line.match(/^- \[[ x]\] /)) {
-      if (!current) current = { type: "section", header: "", items: [] };
-      const done = line.includes("[x]");
-      const text = line.replace(/^- \[[ x]\] /, "").trim();
-      current.items.push({ type: "checkbox", text, done });
-      continue;
-    }
+// Strong keywords — one hit = definitely relevant
+const STRONG_KEYWORDS = [
+  'llm', 'large language model', 'gpt', 'claude', 'gemini', 'llama',
+  'agent', 'agentic', 'multi-agent', 'mcp',
+  'openai', 'anthropic', 'deepmind',
+  'copilot', 'cursor', 'replit', 'v0', 'devin', 'codex',
+  'chatgpt', 'claude code',
+  'fine-tun', 'finetun', 'lora', 'rag', 'embedding', 'vector',
+  'context window', 'chain of thought',
+  'vibe cod', 'vibecod',
+  'open source ai', 'ai model', 'ai agent', 'ai tool',
+  'foundation model', 'transformer',
+  'hugging face', 'langchain', 'langgraph',
+  'scaling law', 'inference',
+  '1000x engineer',
+];
 
-    if (line.startsWith("- **")) {
-      if (!current) current = { type: "section", header: "", items: [] };
-      // Parse "- **Title**: description" pattern
-      const match = line.match(/^- \*\*(.+?)\*\*(?:\s*\((@\w+)\))?\s*[:：]\s*(.*)$/);
-      if (match) {
-        current.items.push({ type: "item", title: match[1], handle: match[2] || "", body: match[3] });
-      } else {
-        current.items.push({ type: "text", text: line.slice(2).trim() });
-      }
-      continue;
-    }
+// Weak keywords — need 2+ hits to qualify
+const WEAK_KEYWORDS = [
+  'ai', 'model', 'code', 'coding', 'software', 'engineer',
+  'api', 'sdk', 'developer', 'dev tool', 'platform',
+  'cloud', 'deploy', 'ship', 'launch', 'release',
+  'startup', 'open source', 'github',
+  'prompt', 'reasoning', 'research', 'paper',
+  'multimodal', 'voice', 'vision',
+  'tool', 'automat', 'build', 'neural',
+  'benchmark', 'eval', 'token',
+];
 
-    if (line.startsWith("- ")) {
-      if (!current) current = { type: "section", header: "", items: [] };
-      current.items.push({ type: "bullet", text: line.slice(2).trim() });
-      continue;
-    }
+function isRelevant(text) {
+  const lower = text.toLowerCase();
 
-    // URL on its own line
-    if (line.trim().match(/^https?:\/\//)) {
-      if (current && current.items.length > 0) {
-        const last = current.items[current.items.length - 1];
-        last.url = line.trim();
-      }
-      continue;
-    }
+  // One strong keyword = relevant
+  if (STRONG_KEYWORDS.some(kw => lower.includes(kw))) return true;
 
-    // Horizontal rule → section break
-    if (line.trim() === "---") {
-      if (current) { sections.push(current); current = null; }
-      continue;
-    }
+  // Need 2+ weak keywords
+  let weakHits = 0;
+  for (const kw of WEAK_KEYWORDS) {
+    if (lower.includes(kw)) weakHits++;
+    if (weakHits >= 2) return true;
+  }
 
-    // Regular paragraph text
-    if (line.trim()) {
-      if (!current) current = { type: "section", header: "", items: [] };
-      current.items.push({ type: "text", text: mdInline(line.trim()) });
+  return false;
+}
+
+function filterFeed(feed) {
+  const filteredBuilders = [];
+
+  for (const builder of (feed.x || [])) {
+    const relevantTweets = builder.tweets.filter(t => isRelevant(t.text));
+    if (relevantTweets.length > 0) {
+      filteredBuilders.push({ ...builder, tweets: relevantTweets });
     }
   }
 
-  if (current) sections.push(current);
-  return sections;
+  // Podcasts and blogs are likely always relevant, but filter too
+  const filteredPodcasts = (feed.podcasts || []).filter(p =>
+    isRelevant(p.title || '') || isRelevant(p.transcript || '') || isRelevant(p.name || '')
+  );
+
+  const filteredBlogs = (feed.blogs || []).filter(b =>
+    isRelevant(b.title || '') || isRelevant(b.content || '') || isRelevant(b.name || '')
+  );
+
+  return {
+    x: filteredBuilders,
+    podcasts: filteredPodcasts,
+    blogs: filteredBlogs,
+  };
 }
 
-// Inline markdown → HTML
-function mdInline(text) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/_(.+?)_/g, "<em>$1</em>")
-    .replace(/`(.+?)`/g, "<code>$1</code>")
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>');
-}
+// ===== Convert feed data → Copilot DS style HTML =====
 
-// Sections → newspaper HTML
-function sectionsToHTML(sections) {
+function feedToHTML(feed) {
+  // Filter to only AI/Agent/Cloud relevant content
+  const filtered = filterFeed(feed);
+  const builders = filtered.x;
+  const podcasts = filtered.podcasts;
+  const blogs = filtered.blogs;
+  const totalTweets = builders.reduce((s, b) => s + b.tweets.length, 0);
+
+  if (builders.length === 0 && podcasts.length === 0 && blogs.length === 0) {
+    return '<div class="empty">No updates from the builders today. Check back tomorrow.</div>';
+  }
+
+  // Sort by engagement
+  const sorted = [...builders].sort((a, b) => {
+    const engA = a.tweets.reduce((s, t) => s + (t.likes || 0) + (t.retweets || 0) * 3, 0);
+    const engB = b.tweets.reduce((s, t) => s + (t.likes || 0) + (t.retweets || 0) * 3, 0);
+    return engB - engA;
+  });
+
+  // Find top story
+  let topStory = null;
+  let topEng = 0;
+  for (const b of sorted) {
+    for (const t of b.tweets) {
+      const eng = (t.likes || 0) + (t.retweets || 0) * 3;
+      if (eng > topEng) { topEng = eng; topStory = { builder: b, tweet: t }; }
+    }
+  }
+
   let html = "";
-  let inColumns = false;
 
-  for (const sec of sections) {
-    if (sec.type === "headline") {
-      if (inColumns) { html += "</div>"; inColumns = false; }
-      html += `<div class="headline">
-        <h2>${mdInline(sec.text)}</h2>
-        <div class="byline">Auto-generated by SongClub Morning Briefing</div>
-      </div>\n`;
-      // Start columns after headline
-      html += '<div class="columns">\n';
-      inColumns = true;
-      continue;
-    }
+  // Stats — small inline text
+  html += '<div class="stats-inline">\n';
+  html += `<span><strong>${builders.length}</strong> builders</span>\n`;
+  html += `<span><strong>${totalTweets}</strong> posts</span>\n`;
+  if (podcasts.length > 0) html += `<span><strong>${podcasts.length}</strong> episodes</span>\n`;
+  if (blogs.length > 0) html += `<span><strong>${blogs.length}</strong> articles</span>\n`;
+  html += '</div>\n';
 
-    if (sec.type === "section") {
-      html += '<div class="section">\n';
-      if (sec.header) {
-        html += `  <div class="section-header">${mdInline(sec.header)}</div>\n`;
-      }
-
-      for (const item of sec.items) {
-        switch (item.type) {
-          case "subheader":
-            html += `  <h3>${mdInline(item.text)}</h3>\n`;
-            break;
-          case "meta":
-            html += `  <p class="item-meta">${mdInline(item.text)}</p>\n`;
-            break;
-          case "item":
-            html += `  <div class="item">\n`;
-            html += `    <div class="item-title">${mdInline(item.title)}${item.handle ? ` <span class="item-meta">${item.handle}</span>` : ""}</div>\n`;
-            if (item.body) html += `    <div class="item-body">${mdInline(item.body)}</div>\n`;
-            if (item.url) html += `    <div class="item-link"><a href="${item.url}">${item.url}</a></div>\n`;
-            html += `  </div>\n`;
-            break;
-          case "bullet":
-            html += `  <div class="item"><div class="item-body">• ${mdInline(item.text)}</div></div>\n`;
-            break;
-          case "checkbox":
-            html += `  <div class="item"><div class="item-body">${item.done ? "☑" : "☐"} ${mdInline(item.text)}</div></div>\n`;
-            break;
-          case "text":
-            html += `  <p>${item.text}</p>\n`;
-            break;
-        }
-      }
-
-      html += "</div>\n";
-    }
+  // Hero — top story
+  if (topStory) {
+    const t = topStory.tweet;
+    const b = topStory.builder;
+    html += '<div class="featured">\n';
+    html += `<div class="featured-label">Top Story</div>\n`;
+    html += `<h2>${escapeHTML(truncate(t.text, 140))}</h2>\n`;
+    html += `<div class="featured-by">${escapeHTML(b.name)} &middot; ${escapeHTML(extractRole(b.bio))} &middot; ${formatNum(t.likes)} likes</div>\n`;
+    html += `<div class="featured-body">${escapeHTML(t.text)}</div>\n`;
+    html += `<a class="featured-link" href="${t.url}">View on X &rarr;</a>\n`;
+    html += '</div>\n';
   }
 
-  if (inColumns) html += "</div>\n";
+  // X / Twitter section
+  const otherBuilders = sorted.filter(b => !topStory || b.handle !== topStory.builder.handle);
+  if (otherBuilders.length > 0) {
+    html += '<div class="sec"><div class="sec-title">Builders on X<span>' + otherBuilders.length + '</span></div>\n';
+    for (const b of otherBuilders) {
+      for (const t of b.tweets.slice(0, 2)) {
+        html += renderCard(b, t);
+      }
+    }
+    html += '</div>\n';
+  }
+
+  // Podcasts
+  if (podcasts.length > 0) {
+    html += '<div class="sec"><div class="sec-title">Podcasts<span>' + podcasts.length + '</span></div>\n';
+    for (const ep of podcasts) {
+      html += '<div class="card">\n';
+      html += '<div class="card-tag">Podcast</div>\n';
+      html += `<div class="card-who">${escapeHTML(ep.name)}</div>\n`;
+      html += `<div class="card-role">${escapeHTML(ep.title || "")}</div>\n`;
+      if (ep.transcript) html += `<div class="card-body">${escapeHTML(truncate(ep.transcript, 350))}</div>\n`;
+      html += `<a class="card-link" href="${ep.url}">Listen &rarr;</a>\n`;
+      html += '</div>\n';
+    }
+    html += '</div>\n';
+  }
+
+  // Blogs
+  if (blogs.length > 0) {
+    html += '<div class="sec"><div class="sec-title">Official Blogs<span>' + blogs.length + '</span></div>\n';
+    for (const post of blogs) {
+      html += '<div class="card">\n';
+      html += `<div class="card-tag">${escapeHTML(post.name)}</div>\n`;
+      html += `<div class="card-who">${escapeHTML(post.title)}</div>\n`;
+      if (post.author) html += `<div class="card-role">By ${escapeHTML(post.author)}</div>\n`;
+      if (post.content) html += `<div class="card-body">${escapeHTML(truncate(post.content, 300))}</div>\n`;
+      html += `<a class="card-link" href="${post.url}">Read &rarr;</a>\n`;
+      html += '</div>\n';
+    }
+    html += '</div>\n';
+  }
+
   return html;
 }
 
-// ===== Calendar Navigation =====
+function renderCard(builder, tweet) {
+  let html = '<div class="card">\n';
+  html += '<div class="card-row">\n';
+  html += '<div>\n';
+  html += `<div class="card-who">${escapeHTML(builder.name)}</div>\n`;
+  html += `<div class="card-role">${escapeHTML(extractRole(builder.bio))}</div>\n`;
+  html += '</div>\n';
+  html += '<div class="card-eng">\n';
+  if (tweet.likes) html += `<span>&#9825; ${formatNum(tweet.likes)}</span>\n`;
+  if (tweet.retweets) html += `<span>&#8635; ${formatNum(tweet.retweets)}</span>\n`;
+  html += '</div>\n';
+  html += '</div>\n';
+  html += `<div class="card-body">${escapeHTML(truncate(tweet.text, 220))}</div>\n`;
+  html += `<a class="card-link" href="${tweet.url}">View on X &rarr;</a>\n`;
+  html += '</div>\n';
+  return html;
+}
+
+// ===== Helpers =====
+
+function escapeHTML(str) {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function truncate(str, max) {
+  const clean = str.replace(/https?:\/\/\S+/g, "").replace(/\n+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return clean.slice(0, max).replace(/\s+\S*$/, "") + "...";
+}
+
+function extractRole(bio) {
+  if (!bio) return "";
+  // Try to extract role/company from bio
+  const patterns = [
+    /(?:ceo|cto|coo|vp|head|director|founder|partner|president)\s+(?:of\s+|@|at\s+)?(\S+)/i,
+    /@(\S+)/,
+  ];
+  for (const p of patterns) {
+    const m = bio.match(p);
+    if (m) return m[0].replace(/^@/, "");
+  }
+  return bio.split(/[.\n]/).filter(s => s.trim())[0]?.trim().slice(0, 60) || "";
+}
+
+function formatNum(n) {
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n);
+}
+
+// ===== Standard Grid Calendar =====
 
 function buildCalendarNav(allDates, currentDate) {
   const current = new Date(currentDate + "T00:00:00+08:00");
   const year = current.getFullYear();
   const month = current.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const monthNames = ["January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"];
-
+  const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0=Sun
   const dateSet = new Set(allDates);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
 
   let html = "";
 
-  // Month/year label + arrows
-  const prevMonth = new Date(year, month - 1, 1);
-  const nextMonth = new Date(year, month + 1, 1);
-  const prevStr = prevMonth.toISOString().slice(0, 7);
-  const nextStr = nextMonth.toISOString().slice(0, 7);
-
-  // Find closest date in prev/next months for navigation
-  const prevDates = allDates.filter(d => d.startsWith(prevStr)).sort();
-  const nextDates = allDates.filter(d => d.startsWith(nextStr)).sort();
-
-  if (prevDates.length > 0) {
-    html += `<a href="${prevDates[prevDates.length - 1]}.html" class="cal-arrow">&laquo;</a> `;
+  // Empty cells for days before the 1st
+  for (let i = 0; i < firstDayOfWeek; i++) {
+    html += '<div class="cal-c"></div>';
   }
 
-  html += `<span class="cal-month">${monthNames[month]} ${year}</span> `;
-
-  if (nextDates.length > 0) {
-    html += `<a href="${nextDates[0]}.html" class="cal-arrow">&raquo;</a> `;
-  }
-
-  // Day numbers
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
-
+  // Day cells
   for (let day = 1; day <= daysInMonth; day++) {
-    const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const ds = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const hasContent = dateSet.has(ds);
+    let cls = "";
+    if (ds === today) cls += " today";
+    if (ds === currentDate) cls += " active";
 
-    if (dateSet.has(dateStr)) {
-      let cls = "";
-      if (dateStr === currentDate) cls = "cal-active";
-      if (dateStr === today) cls += " cal-today";
-      html += `<a href="${dateStr}.html" class="${cls.trim()}">${day}</a>`;
+    html += '<div class="cal-c">';
+    if (hasContent) {
+      html += `<a href="${ds}.html" class="${cls.trim()}">${day}</a>`;
     } else {
-      html += `<span class="cal-empty">${day}</span>`;
+      html += `<span class="${cls.trim()}">${day}</span>`;
     }
+    html += '</div>';
   }
 
   return html;
 }
 
-// ===== Build =====
+function buildCalendarMeta(allDates, currentDate) {
+  const current = new Date(currentDate + "T00:00:00+08:00");
+  const year = current.getFullYear();
+  const month = current.getMonth();
+  const monthNames = ["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"];
 
-async function collectDailyFiles() {
-  const files = [];
-  const dirs = [SONGCLUB_DAILY];
-  if (existsSync(SONGCLUB_ARCHIVE)) dirs.push(SONGCLUB_ARCHIVE);
+  const label = `${monthNames[month]} ${year}`;
 
-  for (const dir of dirs) {
-    if (!existsSync(dir)) continue;
-    const entries = await readdir(dir);
-    for (const f of entries) {
-      if (f.match(/^\d{4}-\d{2}-\d{2}\.md$/)) {
-        files.push({ date: f.replace(".md", ""), path: join(dir, f) });
-      }
-    }
-  }
+  // Arrows to prev/next month (if issues exist there)
+  const prevMonth = month === 0 ? `${year - 1}-12` : `${year}-${String(month).padStart(2, "0")}`;
+  const nextMonth = month === 11 ? `${year + 1}-01` : `${year}-${String(month + 2).padStart(2, "0")}`;
+  const prevDates = allDates.filter(d => d.startsWith(prevMonth)).sort();
+  const nextDates = allDates.filter(d => d.startsWith(nextMonth)).sort();
 
-  return files.sort((a, b) => b.date.localeCompare(a.date));
+  let arrows = "";
+  arrows += prevDates.length > 0
+    ? `<a href="${prevDates[prevDates.length - 1]}.html" class="cal-arrow">&larr;</a>`
+    : `<span class="cal-arrow" style="opacity:0.25">&larr;</span>`;
+  arrows += nextDates.length > 0
+    ? `<a href="${nextDates[0]}.html" class="cal-arrow">&rarr;</a>`
+    : `<span class="cal-arrow" style="opacity:0.25">&rarr;</span>`;
+
+  return { label, arrows };
 }
 
-async function buildPage(file, allDates, template) {
-  const md = await readFile(file.path, "utf-8");
-  const sections = mdToSections(md);
-  const contentHTML = sectionsToHTML(sections);
-  const calendarHTML = buildCalendarNav(allDates, file.date);
+// ===== Prev/Next navigation =====
 
-  const dateObj = new Date(file.date + "T00:00:00+08:00");
-  const dateDisplay = dateObj.toLocaleDateString("zh-CN", {
-    timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric"
+function getNavLinks(allDates, currentDate) {
+  const sorted = [...allDates].sort();
+  const idx = sorted.indexOf(currentDate);
+  const prev = idx > 0 ? sorted[idx - 1] : null;
+  const next = idx < sorted.length - 1 ? sorted[idx + 1] : null;
+
+  const prevHTML = prev
+    ? `<a href="${prev}.html" title="Previous">&larr;</a>`
+    : `<span class="disabled">&larr;</span>`;
+  const nextHTML = next
+    ? `<a href="${next}.html" title="Next">&rarr;</a>`
+    : `<span class="disabled">&rarr;</span>`;
+
+  return { prevHTML, nextHTML };
+}
+
+// ===== Build =====
+
+async function collectIssues() {
+  if (!existsSync(ISSUES_DIR)) return [];
+  const files = await readdir(ISSUES_DIR);
+  return files
+    .filter(f => f.match(/^\d{4}-\d{2}-\d{2}\.json$/))
+    .map(f => ({ date: f.replace(".json", ""), path: join(ISSUES_DIR, f) }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+async function buildPage(issue, allDates, template) {
+  const feed = JSON.parse(await readFile(issue.path, "utf-8"));
+  const contentHTML = feedToHTML(feed);
+  const calendarHTML = buildCalendarNav(allDates, issue.date);
+  const calMeta = buildCalendarMeta(allDates, issue.date);
+
+  const dateObj = new Date(issue.date + "T00:00:00+08:00");
+  const dateEnFull = dateObj.toLocaleDateString("en-US", {
+    timeZone: "Asia/Shanghai", weekday: "long", year: "numeric", month: "long", day: "numeric"
   });
-  const weekday = dateObj.toLocaleDateString("en-US", {
-    timeZone: "Asia/Shanghai", weekday: "long"
+  const dateEn = dateObj.toLocaleDateString("en-US", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "short", day: "numeric"
   });
+
+  // Issue number (days since first issue)
+  const allSorted = allDates.sort();
+  const issueNum = allSorted.indexOf(issue.date) + 1;
+
+  const { prevHTML, nextHTML } = getNavLinks(allDates, issue.date);
+
+  // Date parts for header
+  const dateDay = String(dateObj.getDate());
+  const dateMonthYear = dateObj.toLocaleDateString("en-US", { timeZone: "Asia/Shanghai", month: "long", year: "numeric" });
+  const dateWeekday = dateObj.toLocaleDateString("en-US", { timeZone: "Asia/Shanghai", weekday: "long" });
+  const dateMonthShort = dateObj.toLocaleDateString("en-US", { timeZone: "Asia/Shanghai", month: "short" });
+  const dateYear = String(dateObj.getFullYear());
+
+  // Inline stats
+  const feed2 = JSON.parse(await readFile(issue.path, "utf-8"));
+  const bCount = (feed2.x || []).length;
+  const tCount = (feed2.x || []).reduce((s, b) => s + b.tweets.length, 0);
+  const pCount = (feed2.podcasts || []).length;
+  const blCount = (feed2.blogs || []).length;
+  let statsHTML = `<span><b>${bCount}</b> builders</span><span><b>${tCount}</b> posts</span>`;
+  if (pCount > 0) statsHTML += `<span><b>${pCount}</b> episodes</span>`;
+  if (blCount > 0) statsHTML += `<span><b>${blCount}</b> articles</span>`;
 
   let html = template
-    .replace(/\{\{DATE_DISPLAY\}\}/g, dateDisplay)
-    .replace(/\{\{WEEKDAY\}\}/g, weekday)
+    .replace(/\{\{DATE_EN_FULL\}\}/g, dateEnFull)
+    .replace(/\{\{DATE_EN\}\}/g, dateEn)
+    .replace(/\{\{DATE_DAY\}\}/g, dateDay)
+    .replace(/\{\{DATE_MONTH_YEAR\}\}/g, dateMonthYear)
+    .replace(/\{\{DATE_MONTH_SHORT\}\}/g, dateMonthShort)
+    .replace(/\{\{DATE_YEAR\}\}/g, dateYear)
+    .replace(/\{\{DATE_WEEKDAY\}\}/g, dateWeekday)
+    .replace(/\{\{DATE_SHORT\}\}/g, issue.date)
+    .replace(/\{\{ISSUE_NUM\}\}/g, String(issueNum))
+    .replace("{{STATS_INLINE}}", statsHTML)
     .replace("{{CALENDAR_NAV}}", calendarHTML)
-    .replace("{{CONTENT}}", contentHTML || '<p class="empty-note">No briefing content for this date.</p>');
+    .replace("{{CAL_MONTH_LABEL}}", calMeta.label)
+    .replace("{{CAL_ARROWS}}", calMeta.arrows)
+    .replace("{{NAV_PREV}}", prevHTML)
+    .replace("{{NAV_NEXT}}", nextHTML)
+    .replace("{{CONTENT}}", contentHTML);
 
-  const outPath = join(DIST, `${file.date}.html`);
+  const outPath = join(DIST, `${issue.date}.html`);
   await writeFile(outPath, html);
   return outPath;
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const todayOnly = args.includes("--today");
+  const buildOnly = args.includes("--build-only");
   const specificDate = args.includes("--date") ? args[args.indexOf("--date") + 1] : null;
 
-  console.log("📰 XSONG DAILY — Building newspaper...");
+  console.log("📰 THE XSONG DAILY — Building newspaper...\n");
 
-  // Ensure dist/
   if (!existsSync(DIST)) await mkdir(DIST, { recursive: true });
+  if (!existsSync(ISSUES_DIR)) await mkdir(ISSUES_DIR, { recursive: true });
 
-  // Load template
+  // Step 1: Fetch today's feed (unless --build-only)
+  if (!buildOnly) {
+    await fetchAndSaveIssue();
+  }
+
+  // Step 2: Load template
   const template = await readFile(TEMPLATE_PATH, "utf-8");
 
-  // Collect all daily files
-  const allFiles = await collectDailyFiles();
-  const allDates = allFiles.map(f => f.date);
+  // Step 3: Collect all issues
+  const allIssues = await collectIssues();
+  const allDates = allIssues.map(i => i.date);
+  console.log(`  Found ${allIssues.length} issue(s)\n`);
 
-  console.log(`  Found ${allFiles.length} daily log(s)`);
-
-  if (allFiles.length === 0) {
-    console.log("  No daily logs found. Nothing to build.");
+  if (allIssues.length === 0) {
+    console.log("  No issues found. Run without --build-only to fetch today's feed.");
     return;
   }
 
-  // Determine which files to build
-  let filesToBuild = allFiles;
-  if (todayOnly) {
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
-    filesToBuild = allFiles.filter(f => f.date === today);
-  } else if (specificDate) {
-    filesToBuild = allFiles.filter(f => f.date === specificDate);
+  // Step 4: Build pages
+  let toBuild = allIssues;
+  if (specificDate) toBuild = allIssues.filter(i => i.date === specificDate);
+
+  for (const issue of toBuild) {
+    const out = await buildPage(issue, allDates, template);
+    console.log(`  ✅ ${issue.date} → ${out}`);
   }
 
-  // Build pages
-  for (const file of filesToBuild) {
-    const out = await buildPage(file, allDates, template);
-    console.log(`  ✅ ${file.date} → ${out}`);
-  }
+  // Step 5: Index page
+  const latestDate = allDates.includes(TODAY) ? TODAY : allDates[0];
+  await writeFile(join(DIST, "index.html"), `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta http-equiv="refresh" content="0;url=${latestDate}.html">
+<title>The XSONG Daily</title></head>
+<body><p>Redirecting to <a href="${latestDate}.html">latest edition</a>...</p></body></html>`);
 
-  // Generate index.html (redirect to today or latest)
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
-  const latestDate = allDates.includes(today) ? today : allDates[0];
-
-  const indexHTML = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0;url=${latestDate}.html">
-  <title>XSONG DAILY</title>
-</head>
-<body>
-  <p>Redirecting to <a href="${latestDate}.html">latest issue</a>...</p>
-</body>
-</html>`;
-
-  await writeFile(join(DIST, "index.html"), indexHTML);
-  console.log(`  ✅ index.html → ${latestDate}`);
-
-  // Copy .nojekyll for GitHub Pages
   await writeFile(join(DIST, ".nojekyll"), "");
 
-  console.log(`\n📰 Done! ${filesToBuild.length} issue(s) built → dist/`);
+  console.log(`\n📰 Done! ${toBuild.length} edition(s) published → dist/`);
+  console.log(`   Latest: ${latestDate}.html`);
 }
 
 main().catch(err => {
