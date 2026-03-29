@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XSONG DAILY — 2026年3月28日</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Noto+Serif+SC:wght@400;600;700;900&display=swap');
+
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Lora', 'Noto Serif SC', Georgia, serif;
+      background: #f5f0e8;
+      color: #1a1a1a;
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    /* ===== Newspaper Container ===== */
+    .newspaper {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #faf7f0;
+      box-shadow: 0 2px 40px rgba(0,0,0,0.08);
+      min-height: 100vh;
+    }
+
+    /* ===== Masthead ===== */
+    .masthead {
+      text-align: center;
+      padding: 32px 40px 20px;
+      border-bottom: 4px double #1a1a1a;
+    }
+
+    .masthead-rule-top {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      margin-bottom: 12px;
+    }
+
+    .masthead h1 {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 52px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .masthead-subtitle {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #666;
+      margin-top: 6px;
+    }
+
+    .masthead-date {
+      font-family: 'Playfair Display', serif;
+      font-size: 14px;
+      margin-top: 8px;
+      color: #444;
+    }
+
+    .masthead-edition {
+      font-size: 11px;
+      color: #888;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* ===== Calendar Navigation ===== */
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 40px;
+      border-bottom: 1px solid #d0c8b8;
+      background: #f5f0e8;
+      flex-wrap: wrap;
+    }
+
+    .calendar-nav a, .calendar-nav span {
+      display: inline-block;
+      width: 32px;
+      height: 32px;
+      line-height: 32px;
+      text-align: center;
+      font-size: 12px;
+      font-family: 'Lora', serif;
+      text-decoration: none;
+      color: #666;
+      border-radius: 50%;
+      transition: all 0.2s;
+    }
+
+    .calendar-nav a:hover {
+      background: #e8e0d0;
+      color: #1a1a1a;
+    }
+
+    .calendar-nav .cal-today {
+      background: #1a1a1a;
+      color: #faf7f0;
+      font-weight: 700;
+    }
+
+    .calendar-nav .cal-active {
+      border: 2px solid #1a1a1a;
+      font-weight: 700;
+      color: #1a1a1a;
+    }
+
+    .calendar-nav .cal-empty {
+      color: #ccc;
+      cursor: default;
+    }
+
+    .calendar-nav .cal-month {
+      font-family: 'Playfair Display', serif;
+      font-size: 13px;
+      font-weight: 700;
+      width: auto;
+      padding: 0 12px;
+      color: #1a1a1a;
+    }
+
+    .calendar-nav .cal-arrow {
+      cursor: pointer;
+      font-size: 18px;
+      color: #444;
+      width: 28px;
+    }
+
+    .calendar-nav .cal-arrow:hover {
+      color: #1a1a1a;
+    }
+
+    /* ===== Content Area ===== */
+    .content {
+      padding: 24px 40px 40px;
+    }
+
+    /* ===== Multi-column newspaper layout ===== */
+    .columns {
+      column-count: 2;
+      column-gap: 40px;
+      column-rule: 1px solid #d0c8b8;
+    }
+
+    .columns > * {
+      break-inside: avoid;
+    }
+
+    /* ===== Headline ===== */
+    .headline {
+      column-span: all;
+      text-align: center;
+      padding: 16px 0 20px;
+      border-bottom: 2px solid #1a1a1a;
+      margin-bottom: 24px;
+    }
+
+    .headline h2 {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .headline .byline {
+      font-size: 12px;
+      color: #888;
+      font-style: italic;
+    }
+
+    /* ===== Sections ===== */
+    .section {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #e0d8c8;
+    }
+
+    .section:last-child {
+      border-bottom: none;
+    }
+
+    .section-header {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 18px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-bottom: 2px solid #1a1a1a;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+
+    .section h3 {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      line-height: 1.3;
+    }
+
+    .section p {
+      margin-bottom: 10px;
+      text-align: justify;
+      hyphens: auto;
+    }
+
+    .section a {
+      color: #1a1a1a;
+      text-decoration: underline;
+      text-decoration-color: #c8c0b0;
+      text-underline-offset: 2px;
+    }
+
+    .section a:hover {
+      text-decoration-color: #1a1a1a;
+    }
+
+    /* ===== Item cards (tweets, emails, etc.) ===== */
+    .item {
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px dotted #d8d0c0;
+    }
+
+    .item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .item-title {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+
+    .item-meta {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    .item-body {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .item-link {
+      font-size: 11px;
+      color: #888;
+      word-break: break-all;
+    }
+
+    /* ===== Tags ===== */
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: #1a1a1a;
+      color: #faf7f0;
+      padding: 2px 8px;
+      margin-bottom: 6px;
+    }
+
+    /* ===== No content state ===== */
+    .empty-note {
+      font-style: italic;
+      color: #999;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* ===== Checklist ===== */
+    .checklist {
+      list-style: none;
+      padding: 0;
+    }
+
+    .checklist li {
+      padding: 4px 0;
+      padding-left: 20px;
+      position: relative;
+      font-size: 14px;
+    }
+
+    .checklist li::before {
+      content: '☐';
+      position: absolute;
+      left: 0;
+    }
+
+    .checklist li.done::before {
+      content: '☑';
+    }
+
+    /* ===== Footer ===== */
+    .footer {
+      text-align: center;
+      padding: 20px 40px;
+      border-top: 4px double #1a1a1a;
+      font-size: 11px;
+      color: #888;
+      letter-spacing: 1px;
+    }
+
+    /* ===== Mobile ===== */
+    @media (max-width: 768px) {
+      .newspaper { margin: 0; }
+      .masthead { padding: 20px 16px 16px; }
+      .masthead h1 { font-size: 32px; letter-spacing: 3px; }
+      .content { padding: 16px; }
+      .columns { column-count: 1; }
+      .headline h2 { font-size: 24px; }
+      .calendar-nav { padding: 10px 16px; }
+    }
+
+    /* ===== Print ===== */
+    @media print {
+      body { background: white; }
+      .newspaper { box-shadow: none; }
+      .calendar-nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="newspaper">
+    <!-- Masthead -->
+    <header class="masthead">
+      <hr class="masthead-rule-top">
+      <h1>XSONG DAILY</h1>
+      <div class="masthead-subtitle">AI-Powered Personal Briefing</div>
+      <div class="masthead-date">2026年3月28日</div>
+      <div class="masthead-edition">Saturday Edition &middot; Suzhou, China</div>
+    </header>
+
+    <!-- Calendar Navigation -->
+    <nav class="calendar-nav" id="calendarNav">
+      <span class="cal-month">March 2026</span> <a href="2026-03-24.html" class="cal-arrow">&raquo;</a> <span class="cal-empty">1</span><span class="cal-empty">2</span><span class="cal-empty">3</span><span class="cal-empty">4</span><span class="cal-empty">5</span><span class="cal-empty">6</span><span class="cal-empty">7</span><span class="cal-empty">8</span><span class="cal-empty">9</span><span class="cal-empty">10</span><span class="cal-empty">11</span><span class="cal-empty">12</span><span class="cal-empty">13</span><span class="cal-empty">14</span><span class="cal-empty">15</span><span class="cal-empty">16</span><span class="cal-empty">17</span><span class="cal-empty">18</span><span class="cal-empty">19</span><span class="cal-empty">20</span><span class="cal-empty">21</span><span class="cal-empty">22</span><span class="cal-empty">23</span><a href="2026-03-24.html" class="">24</a><a href="2026-03-25.html" class="">25</a><span class="cal-empty">26</span><span class="cal-empty">27</span><a href="2026-03-28.html" class="cal-active">28</a><span class="cal-empty">29</span><span class="cal-empty">30</span><span class="cal-empty">31</span>
+    </nav>
+
+    <!-- Content -->
+    <main class="content">
+      <div class="headline">
+        <h2>2026-03-28 Daily Log</h2>
+        <div class="byline">Auto-generated by SongClub Morning Briefing</div>
+      </div>
+<div class="columns">
+<div class="section">
+  <div class="section-header">今日完成</div>
+  <p>1. <strong>私人工作 Agent 知识库架构设计完成</strong>（Plan Mode 采访 → 批准 → 实施）</p>
+  <p>- 完整 org chart 拉取：US Design (Mike Davidson → Rob Frye → 9人) + CN Design (Shanying → 8 managers → all ICs) + PM (Tracy → 5 managers) + Dev (3 group managers)</p>
+  <p>- 2026-03-17 组织变更更新：Mustafa → Superintelligence, Jacob → 统一 Copilot</p>
+  <p>- 确认 10 个重点关注人员（Design 4 + PM 4 + Leadership 2）</p>
+  <p>- 定义 11 个 Workflows（6 自动 + 5 手动）</p>
+  <p>- 确认 Slack channels (16个) + Teams channels (6个+3群)</p>
+  <p>- 确认 5 个活跃项目（Edge Mobile 3 + Side 2）</p>
+  <p>2. <strong>知识库文件系统创建</strong></p>
+  <p>- <code>wiki/_org-chart.md</code> — 完整 org chart</p>
+  <p>- <code>wiki/_my-focus.md</code> — 10 人重点关注索引</p>
+  <p>- <code>wiki/_agent-plan.md</code> — 完整 plan 存档</p>
+  <p>- 10 个人员档案文件（立体多维度模板）</p>
+  <p>- 5 个项目文件 + <code>_active-projects.md</code></p>
+  <p>- 8 个 workflow 模板文件</p>
+  <p>3. <strong>Jacob Andreou 深度分析完成</strong></p>
+  <p>- 分析了 1032+ 条 Slack 消息、20+ 封邮件、Copilot Tasks 官方博客</p>
+  <p>- 发现他是极度 hands-on 的 CVP：亲自测试产品点外卖、报 bug 附 trace ID</p>
+  <p>- 关键战略："One Copilot"、与 M365 启动 5 个跨团队工作流、收购 Cove.ai</p>
+  <p>- 个人风格：幽默("i will starve until this works")、强势(挑战不合理需求引用行业先例)</p>
+  <p>4. <strong>7 人深度画像分析完成</strong>（数据源：WorkIQ 会议转录 + Teams chat + 邮件）</p>
+  <p>### Sam Yuan（直属老板）⭐⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："做出来再说" — prototype-first 的动手型老板</p>
+  <p>- <strong>核心信念</strong>："AI 只是改变了 how we design，并没有改变 what we design"</p>
+  <p>- <strong>关键行为</strong>：亲自做 Copilot Cursor extension 并开源分享；用提问方式给反馈</p>
+  <p>- <strong>关注方向</strong>：AI Design Agent/MCP、Copilot in Edge(中国市场)、Mac UX 质量、Hive</p>
+  <p>- <strong>管理风格</strong>：Credit-giving、Pull-in 协作、灵活 1:1</p>
+  <p>- <strong>对大模型很兴奋</strong>："我一直想要这个~"（1M context）</p>
+  <p>### Saber Zou（老板的老板）⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："对齐不同系统" — 看全局的战略连接者</p>
+  <p>- <strong>关键判断</strong>："Claude Opus 4.5 is the best model we've tested so far"</p>
+  <p>- <strong>推动方向</strong>：AI Skills 开源化、ACF↔Mosaic 框架对齐、非 coder 友好工具</p>
+  <p>- <strong>组织稳定</strong>："It's business as usual for now"（变更期间）</p>
+  <p>- <strong>自己做 Agent</strong>：引入个人 Agent "Atticus"</p>
+  <p>### Shanying Leung 山鹰（中国区大老板）⭐⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："改变我们的工作方式" — Phase 3 AI 转型愿景领袖</p>
+  <p>- <strong>三阶段路线图</strong>：Phase 1 人人用 AI → Phase 2 AI 改变设计方式 → Phase 3 AI 改变协作方式</p>
+  <p>- <strong>核心观点</strong>："AI changes not just what we make, but how we work together to make it"</p>
+  <p>- <strong>设计师角色演进</strong>：从 maker 到 director（品味、判断、编排）</p>
+  <p>- <strong>知识循环</strong>：Personal loop → Team loop → Org loop</p>
+  <p>- <strong>每周 Top of Minds 邮件</strong>：从 Week 10 开始每周发战略方向</p>
+  <p>### Rob Frye（US Design 老板）⭐⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："这个 banner 有什么用？" — 反装饰、重行为的务实主义者</p>
+  <p>- <strong>设计哲学</strong>："I don't really feel like these banners are accomplishing that… it just feels like decoration"</p>
+  <p>- <strong>决策速度</strong>："I don't feel like we need more approvals to move forward"</p>
+  <p>- <strong>推动 Innovation Pipeline</strong>（原 Vibe Club）：把实验变成 LT 可决策的提案</p>
+  <p>- <strong>Crit 文化</strong>："in-progress work is exactly what Crit is for"</p>
+  <p>### Hongjun Qiu 红军（核心合作 PM）⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："功能完整优先" — 数据驱动、scope 清晰的增长 PM</p>
+  <p>- <strong>主导项目</strong>：Copilot Growth C2、Tablet/iPad Growth、UC、Notifications</p>
+  <p>- <strong>UC 三原则</strong>：Expectation setting、Escape path、User control</p>
+  <p>- <strong>Tablet 增长预期</strong>："几乎 double 这个 iPad 或 tablet 的用户数"</p>
+  <p>- <strong>务实交付</strong>："动画效果不是硬性 blocker…优先保证功能完整"</p>
+  <p>### Mike Li（红军老板）⭐⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："红了才有 learning" — 务实迭代的跨领域桥接者</p>
+  <p>- <strong>人生哲学</strong>："我的人生没有失败，只有成功和成长"</p>
+  <p>- <strong>跨领域</strong>：桥接 Design↔PM↔Eng，推动 PM Studio + Design Agent 融合</p>
+  <p>- <strong>质量底线</strong>：安全问题直接 unship</p>
+  <p>- <strong>对 Agent 兴趣浓</strong>："把这些 skills load 到 PM studio 是不是就直接合体了？"</p>
+  <p>### Tracy Chen（Partner GPM）⭐⭐⭐⭐</p>
+  <p>- <strong>一句话人设</strong>："好看也帮不了它的傻" — 产品判断力超强的 Partner GPM</p>
+  <p>- <strong>推动 PM Studio</strong>："PM Studio isn't just another chatbot—it's your dedicated customized coworker"</p>
+  <p>- <strong>二阶思考</strong>："1更容易理解，但是一关是不是就后面再也没有了？"</p>
+  <p>- <strong>PM 能力建设</strong>：推动 PM coding 文化、AI-native 工作方式</p>
+  <p>5. <strong>Jingxia Xing、Mustafa Suleyman 画像更新</strong>（数据有限，基本框架）</p>
+  <p>6. <strong>Wiki 目录结构整理</strong></p>
+  <p>- 删除冗余空文件夹：<code>people/</code>(旧)、<code>team/</code>、<code>dev/</code>、<code>.index/</code></p>
+  <p>- 所有人物画像平铺到 <code>wiki/people/</code>（10 个文件）</p>
+  <p>- 组织信息归入 <code>wiki/org/</code>（org-chart、my-focus、agent-plan）</p>
+  <p>- <code>_agent-plan.md</code> 移到 <code>org/agent-plan.md</code></p>
+  <p>- 统一更新所有引用路径（workflow、脚本、索引）</p>
+  <p>7. <strong>项目文件整理</strong></p>
+  <p>- 合并 <code>edge-mobile-online.md</code> 和 <code>emos.md</code> 为统一的 <code>side-projects/emos.md</code></p>
+  <p>- 删除根目录残留的 <code>package.json</code> + <code>package-lock.json</code>（无代码引用的 better-sqlite3 残留）</p>
+  <p>8. <strong>C2 Design Plan 提取并保存</strong></p>
+  <p>- 从 Loop 页面提取完整 C2 计划（S1-S4，3/16-5/8）</p>
+  <p>- 保存到 <code>projects/c2-design-plan.md</code></p>
+  <p>- 在 <code>_active-projects.md</code> 看板顶部加入 C2 进度概览</p>
+  <p>9. <strong>Sam Team Weekly Standup Loop 提取</strong></p>
+  <p>- 从 Loop 页面读取 3/16 和 3/23 两周完整 standup 记录</p>
+  <p>- 保存到 <code>projects/edge-mobile/team-standup.md</code></p>
+  <p>- 包含 9 个队友的工作方向和当前任务</p>
+  <p>10. <strong>Weekly People Radar 自动化部署</strong></p>
+  <p>- 创建 <code>scripts/weekly-people-radar.sh</code></p>
+  <p>- 创建 launchd plist <code>com.songclub.weekly-people-radar</code></p>
+  <p>- 设定每周一 14:03 自动运行（已 launchctl load）</p>
+  <p>- Workflow 升级：6 步数据采集（WorkIQ → 邮件 → Slack → Teams频道 → Teams聊天 → Loop Standup）</p>
+  <p>- Tier 1/2/3 分层扫描策略</p>
+  <p>- <strong>Loop 自动抓取方案</strong>：从 Teams 群聊 "[ALL]Edge Designers" 自动提取最新 Loop 链接 → WorkIQ 读取内容</p>
+  <p>11. <strong>项目进度自动拉取</strong></p>
+  <p>- 用 WorkIQ 从会议转录/Teams chat/Loop 拉取 4 个项目最新进度</p>
+  <p>- 更新 <code>chat-history-on-zip.md</code>：Concept 1 选定、Design Crit 通过、等实验框架</p>
+  <p>- 更新 <code>ipad-nudge.md</code>：设计定义阶段、触发逻辑细化</p>
+  <p>- 更新 <code>unified-composer.md</code>：S2 下周开始、功能对齐完成、UC fit&finish bug 已修</p>
+  <p>- 更新 <code>hive.md</code>：agent-composite v3.0.0 里程碑、meta-agent 架构</p>
+  <p>- <code>_active-projects.md</code> 看板加入一句话进度速览</p>
+</div>
+<div class="section">
+  <div class="section-header">今日系统架构决策</div>
+  <div class="item">
+    <div class="item-title">wiki 结构</div>
+    <div class="item-body"><code>people/</code>（平铺）+ <code>org/</code> + <code>team/</code>（预留），Agent 友好的扁平化设计</div>
+  </div>
+  <div class="item">
+    <div class="item-title">项目进度策略</div>
+    <div class="item-body">一处维护（各项目文件），按需聚合，不做单独汇总文件</div>
+  </div>
+  <div class="item">
+    <div class="item-title">Loop 自动抓取</div>
+    <div class="item-body">从 Teams 群聊消息中提取 <code>sharepoint.com/:fl:</code> 链接，解决了 Loop 子页面无法搜索的问题</div>
+  </div>
+</div>
+<div class="section">
+  <div class="section-header">当前 SongClub 完整目录结构</div>
+  <p><code>`</code></p>
+  <p>SongClub/</p>
+  <p>├── CLAUDE.md / ARCHITECTURE.md / .env</p>
+  <p>├── mcp/songclub-m365/          ← M365 MCP 服务器</p>
+  <p>├── scripts/                    ← 自动化脚本</p>
+  <p>│   ├── morning-briefing.js     ← 每天 8:30 (launchd)</p>
+  <p>│   ├── weekly-people-radar.sh  ← 每周一 14:03 (launchd)</p>
+  <p>│   └── refresh-cache.js</p>
+  <p>└── personal/</p>
+  <p>├── daily/                  ← 每日日志</p>
+  <p>├── cache/                  ← Figma 缓存</p>
+  <p>├── projects/               ← 项目档案</p>
+  <p>│   ├── _active-projects.md ← 看板（一句话速览）</p>
+  <p>│   ├── c2-design-plan.md   ← C2 Cycle 计划</p>
+  <p>│   ├── edge-mobile/        ← 3 个设计项目 + team standup</p>
+  <p>│   └── side-projects/      ← emOS + Hive</p>
+  <p>├── wiki/</p>
+  <p>│   ├── org/                ← org-chart、my-focus、agent-plan</p>
+  <p>│   └── people/             ← 10 个人物画像（平铺）</p>
+  <p>└── workflows/              ← 8 个工作流模板</p>
+  <p><code>`</code></p>
+</div>
+<div class="section">
+  <div class="section-header">待继续</div>
+  <div class="item"><div class="item-body">• Jingxia Xing 画像丰富（直接数据较少）</div></div>
+  <div class="item"><div class="item-body">• Twitter/LinkedIn 外部数据源接入</div></div>
+  <div class="item"><div class="item-body">• Teams 频道消息权限升级（ChannelMessage.Read.All）</div></div>
+  <div class="item"><div class="item-body">• S2 (3/30) Tablet UC design 正式启动</div></div>
+</div>
+</div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      XSONG DAILY &middot; Generated by SongClub Morning Briefing &middot; &copy; 2026
+    </footer>
+  </div>
+</body>
+</html>

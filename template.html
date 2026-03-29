@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XSONG DAILY — {{DATE_DISPLAY}}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Noto+Serif+SC:wght@400;600;700;900&display=swap');
+
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Lora', 'Noto Serif SC', Georgia, serif;
+      background: #f5f0e8;
+      color: #1a1a1a;
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    /* ===== Newspaper Container ===== */
+    .newspaper {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #faf7f0;
+      box-shadow: 0 2px 40px rgba(0,0,0,0.08);
+      min-height: 100vh;
+    }
+
+    /* ===== Masthead ===== */
+    .masthead {
+      text-align: center;
+      padding: 32px 40px 20px;
+      border-bottom: 4px double #1a1a1a;
+    }
+
+    .masthead-rule-top {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      margin-bottom: 12px;
+    }
+
+    .masthead h1 {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 52px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .masthead-subtitle {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #666;
+      margin-top: 6px;
+    }
+
+    .masthead-date {
+      font-family: 'Playfair Display', serif;
+      font-size: 14px;
+      margin-top: 8px;
+      color: #444;
+    }
+
+    .masthead-edition {
+      font-size: 11px;
+      color: #888;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* ===== Calendar Navigation ===== */
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 40px;
+      border-bottom: 1px solid #d0c8b8;
+      background: #f5f0e8;
+      flex-wrap: wrap;
+    }
+
+    .calendar-nav a, .calendar-nav span {
+      display: inline-block;
+      width: 32px;
+      height: 32px;
+      line-height: 32px;
+      text-align: center;
+      font-size: 12px;
+      font-family: 'Lora', serif;
+      text-decoration: none;
+      color: #666;
+      border-radius: 50%;
+      transition: all 0.2s;
+    }
+
+    .calendar-nav a:hover {
+      background: #e8e0d0;
+      color: #1a1a1a;
+    }
+
+    .calendar-nav .cal-today {
+      background: #1a1a1a;
+      color: #faf7f0;
+      font-weight: 700;
+    }
+
+    .calendar-nav .cal-active {
+      border: 2px solid #1a1a1a;
+      font-weight: 700;
+      color: #1a1a1a;
+    }
+
+    .calendar-nav .cal-empty {
+      color: #ccc;
+      cursor: default;
+    }
+
+    .calendar-nav .cal-month {
+      font-family: 'Playfair Display', serif;
+      font-size: 13px;
+      font-weight: 700;
+      width: auto;
+      padding: 0 12px;
+      color: #1a1a1a;
+    }
+
+    .calendar-nav .cal-arrow {
+      cursor: pointer;
+      font-size: 18px;
+      color: #444;
+      width: 28px;
+    }
+
+    .calendar-nav .cal-arrow:hover {
+      color: #1a1a1a;
+    }
+
+    /* ===== Content Area ===== */
+    .content {
+      padding: 24px 40px 40px;
+    }
+
+    /* ===== Multi-column newspaper layout ===== */
+    .columns {
+      column-count: 2;
+      column-gap: 40px;
+      column-rule: 1px solid #d0c8b8;
+    }
+
+    .columns > * {
+      break-inside: avoid;
+    }
+
+    /* ===== Headline ===== */
+    .headline {
+      column-span: all;
+      text-align: center;
+      padding: 16px 0 20px;
+      border-bottom: 2px solid #1a1a1a;
+      margin-bottom: 24px;
+    }
+
+    .headline h2 {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .headline .byline {
+      font-size: 12px;
+      color: #888;
+      font-style: italic;
+    }
+
+    /* ===== Sections ===== */
+    .section {
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #e0d8c8;
+    }
+
+    .section:last-child {
+      border-bottom: none;
+    }
+
+    .section-header {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 18px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-bottom: 2px solid #1a1a1a;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+
+    .section h3 {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      line-height: 1.3;
+    }
+
+    .section p {
+      margin-bottom: 10px;
+      text-align: justify;
+      hyphens: auto;
+    }
+
+    .section a {
+      color: #1a1a1a;
+      text-decoration: underline;
+      text-decoration-color: #c8c0b0;
+      text-underline-offset: 2px;
+    }
+
+    .section a:hover {
+      text-decoration-color: #1a1a1a;
+    }
+
+    /* ===== Item cards (tweets, emails, etc.) ===== */
+    .item {
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px dotted #d8d0c0;
+    }
+
+    .item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .item-title {
+      font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+
+    .item-meta {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    .item-body {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .item-link {
+      font-size: 11px;
+      color: #888;
+      word-break: break-all;
+    }
+
+    /* ===== Tags ===== */
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: #1a1a1a;
+      color: #faf7f0;
+      padding: 2px 8px;
+      margin-bottom: 6px;
+    }
+
+    /* ===== No content state ===== */
+    .empty-note {
+      font-style: italic;
+      color: #999;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* ===== Checklist ===== */
+    .checklist {
+      list-style: none;
+      padding: 0;
+    }
+
+    .checklist li {
+      padding: 4px 0;
+      padding-left: 20px;
+      position: relative;
+      font-size: 14px;
+    }
+
+    .checklist li::before {
+      content: '☐';
+      position: absolute;
+      left: 0;
+    }
+
+    .checklist li.done::before {
+      content: '☑';
+    }
+
+    /* ===== Footer ===== */
+    .footer {
+      text-align: center;
+      padding: 20px 40px;
+      border-top: 4px double #1a1a1a;
+      font-size: 11px;
+      color: #888;
+      letter-spacing: 1px;
+    }
+
+    /* ===== Mobile ===== */
+    @media (max-width: 768px) {
+      .newspaper { margin: 0; }
+      .masthead { padding: 20px 16px 16px; }
+      .masthead h1 { font-size: 32px; letter-spacing: 3px; }
+      .content { padding: 16px; }
+      .columns { column-count: 1; }
+      .headline h2 { font-size: 24px; }
+      .calendar-nav { padding: 10px 16px; }
+    }
+
+    /* ===== Print ===== */
+    @media print {
+      body { background: white; }
+      .newspaper { box-shadow: none; }
+      .calendar-nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="newspaper">
+    <!-- Masthead -->
+    <header class="masthead">
+      <hr class="masthead-rule-top">
+      <h1>XSONG DAILY</h1>
+      <div class="masthead-subtitle">AI-Powered Personal Briefing</div>
+      <div class="masthead-date">{{DATE_DISPLAY}}</div>
+      <div class="masthead-edition">{{WEEKDAY}} Edition &middot; Suzhou, China</div>
+    </header>
+
+    <!-- Calendar Navigation -->
+    <nav class="calendar-nav" id="calendarNav">
+      {{CALENDAR_NAV}}
+    </nav>
+
+    <!-- Content -->
+    <main class="content">
+      {{CONTENT}}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      XSONG DAILY &middot; Generated by SongClub Morning Briefing &middot; &copy; 2026
+    </footer>
+  </div>
+</body>
+</html>
